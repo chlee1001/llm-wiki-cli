@@ -140,6 +140,7 @@ def parser() -> ArgumentParser:
     _common(ingesting)
     ingesting.add_argument("--input-json", metavar="PATH", required=True, help="Read work-history/v2 JSON from stdin (-) or a file.")
     ingesting.add_argument("--check", action="store_true", help="Validate without writing.")
+    ingesting.add_argument("--prune", action="store_true", help="Delete existing pages of that week whose projects are absent from the input.")
     history_status = history_actions.add_parser("state", help="Show open work and decisions")
     _common(history_status)
     history_status.add_argument("--project")
@@ -370,7 +371,7 @@ def execute(args: argparse.Namespace) -> tuple[int, Any]:
         return 0, result
     if args.command == "history":
         if args.history_command == "ingest":
-            return 0, ingest(wiki, args.history_data, check=args.check)
+            return 0, ingest(wiki, args.history_data, check=args.check, prune=args.prune)
         result = history_state(wiki, project=args.project, before=args.before)
         if args.json:
             return 0, result

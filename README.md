@@ -194,7 +194,7 @@ llm-wiki history ingest --input-json week.json --check --json
 llm-wiki history state --before 2026-W46 --json
 ```
 
-입력은 `work-history/v2`만 받으며 `report`와 미등록 프로젝트를 거부한다.
+입력은 `work-history/v2`만 받으며 `report`와 미등록 프로젝트를 거부한다. ingest는 입력 주차의 페이지를 입력 기준으로 다시 쓰므로, 같은 주에 입력에 없는 프로젝트의 페이지가 이미 있으면 삭제하지 않고 오류로 멈춘다. 그 레코드를 입력에 함께 넣거나, 지워도 되는 경우에만 `--prune`을 붙인다.
 
 | 필드 | 내용 |
 | --- | --- |

@@ -440,7 +440,7 @@ def _indexes(wiki: Wiki, entries: list[tuple[str, str, str, dict]], projects: se
     return result
 
 
-def ingest(wiki: Wiki, data: dict, check: bool = False) -> dict:
+def ingest(wiki: Wiki, data: dict, check: bool = False, prune: bool = False) -> dict:
     week, records = _validate(wiki, data)
     root = wiki.directory
     existing = list(root.glob(f"projects/*/history/{week[:4]}/{week}.md"))
@@ -448,6 +448,10 @@ def ingest(wiki: Wiki, data: dict, check: bool = False) -> dict:
     for record in records:
         grouped.setdefault(record["project"], []).append(record)
     pages = {root / "projects" / p / "history" / week[:4] / f"{week}.md": _page(wiki, data, p, rs) for p, rs in sorted(grouped.items())}
+    stale = sorted(path for path in existing if path not in pages)
+    if stale and not prune:
+        names = ", ".join(path.relative_to(root).as_posix() for path in stale)
+        raise WikiError(f"Input omits existing pages for {week}: {names}; include their records or pass --prune to delete them")
     entries = _entries(wiki, data)
     indexes = _indexes(wiki, entries, set(grouped) | {p.relative_to(root).parts[1] for p in existing})
     for path in set(existing) | set(pages) | set(indexes):
@@ -469,7 +473,6 @@ def ingest(wiki: Wiki, data: dict, check: bool = False) -> dict:
     for path, content in {**pages, **indexes}.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         replace_atomic(path, content, root / TMP_DIR)
-    for path in existing:
-        if path not in pages:
-            path.unlink()
+    for path in stale:
+        path.unlink()
     return result

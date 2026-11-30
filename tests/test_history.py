@@ -41,10 +41,28 @@ class HistoryTests(unittest.TestCase):
         ingest(self.wiki, data)
         self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob("*.md")})
         data["records"][0]["project"] = "other"
-        ingest(self.wiki, data)
+        with self.assertRaises(WikiError):
+            ingest(self.wiki, data)
+        with self.assertRaises(WikiError):
+            ingest(self.wiki, data, check=True)
+        self.assertTrue(page.exists())
+        ingest(self.wiki, data, prune=True)
         self.assertFalse(page.exists())
         self.assertTrue((self.root / "projects/other/history/2026/2026-W45.md").exists())
         self.assertFalse((self.root / "history").exists())
+
+    def test_partial_week_input_does_not_delete_other_projects(self):
+        data = payload()
+        data["records"].append(dict(data["records"][0], project="other", id="other-task", carry_key="other"))
+        ingest(self.wiki, data)
+        other = self.root / "projects/other/history/2026/2026-W45.md"
+        before = other.read_bytes()
+        partial = payload()
+        partial["records"][0]["title"] = "Changed"
+        with self.assertRaisesRegex(WikiError, "omits existing pages.*other"):
+            ingest(self.wiki, partial)
+        self.assertEqual(other.read_bytes(), before)
+        self.assertIn("Improve flow", (self.root / "projects/sample/history/2026/2026-W45.md").read_text())
 
     def test_state_carry_and_decisions(self):
         first = payload()
@@ -122,7 +140,10 @@ class HistoryTests(unittest.TestCase):
         stale = self.root / "projects/old/history/2026/2026-W53.md"
         stale.parent.mkdir(parents=True)
         stale.write_text((self.root / "projects/sample/history/2026/2026-W53.md").read_text())
-        ingest(self.wiki, first)
+        with self.assertRaises(WikiError):
+            ingest(self.wiki, first)
+        self.assertTrue(stale.exists())
+        ingest(self.wiki, first, prune=True)
         self.assertFalse(stale.exists())
         unowned = self.root / "projects/other/history/2026/2026-W53.md"
         unowned.parent.mkdir(parents=True)
@@ -202,7 +223,7 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("projects/other/history/2026/2026-W45.md", text)
         self.assertNotIn("Improve flow", text)
         data["records"].pop()
-        ingest(self.wiki, data)
+        ingest(self.wiki, data, prune=True)
         self.assertNotIn("2026-W45", (self.root / "projects/other/history/index.md").read_text())
 
     def test_check_cli_excludes_future_and_invalid_is_one(self):
